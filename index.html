@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Video Hub</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Use Inter font family -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000000;
+            color: #ffffff;
+            height: 100vh;
+            overflow: hidden; /* Prevent body scroll, content scrolls in main view */
+        }
+        .app-container {
+            max-width: 600px; /* Max width for mobile view */
+            margin: 0 auto;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background-color: #000000;
+        }
+        /* Gradient fallback for Continue Watching cards */
+        .gradient-card {
+            background: linear-gradient(135deg, var(--color-start), var(--color-end));
+            background-size: cover; /* Ensures gradient fills area */
+        }
+        .nav-icon-active {
+            color: #ffffff;
+            /* Simple glowing effect for premium look */
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.8), 0 0 10px rgba(100, 100, 255, 0.5);
+        }
+        /* Custom scrollbar for horizontal sections */
+        .horizontal-scroll-container {
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none; /* Firefox */
+        }
+        .horizontal-scroll-container::-webkit-scrollbar {
+            display: none; /* Chrome, Safari, Opera */
+        }
+        
+        /* New fade-bottom class for the smooth transition on the banner */
+        .fade-bottom::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 6rem; /* 24 Tailwind units */
+            background: linear-gradient(to top, #000000 0%, rgba(0, 0, 0, 0) 100%);
+            pointer-events: none;
+            z-index: 20;
+        }
+        
+        /* --- Universal Transparent Button Style (FIXED for blur) --- */
+        .transparent-button {
+            /* Pure transparent background by default */
+            background-color: rgba(255, 255, 255, 0.1); 
+            backdrop-filter: blur(10px); 
+            -webkit-backdrop-filter: blur(10px); 
+            border: 1px solid rgba(255, 255, 255, 0.3); /* Subtle white border */
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+            color: white;
+            transition: background-color 0.15s, box-shadow 0.15s, transform 0.15s;
+        }
+        /* Unified hover/active state with slightly more transparency */
+        .transparent-button:hover, .transparent-button:active {
+            background-color: rgba(255, 255, 255, 0.25);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+            transform: scale(0.98); /* Added touch/click feedback */
+        }
+
+        .ad-banner-bg {
+            background-size: cover;
+            background-position: center;
+        }
+    </style>
+</head>
+<body class="bg-black">
+    <div id="app" class="app-container">
+        <!-- Main content area will be rendered here -->
+        <div id="content-view" class="flex-grow overflow-y-auto pb-20">
+            <!-- Content will be injected by JavaScript -->
+        </div>
+
+        <!-- Bottom Navigation Bar -->
+        <div id="bottom-nav" class="fixed bottom-0 left-0 right-0 z-50 bg-black/90 backdrop-blur-md border-t border-gray-800 shadow-2xl">
+            <div class="max-w-md mx-auto flex justify-around h-16">
+                <button data-view="home" class="nav-item flex flex-col items-center justify-center p-2 text-gray-500 hover:text-white transition-colors">
+                    <svg data-icon="home" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 5.69l5-4.5V3h-2v2h-2V3H9v2H7V1.19l5 4.5zm0 13.71V11.23L4 18V9.8L12 3l8 6.8v8.4L12 19.4z"/></svg>
+                    <span class="text-xs">Home</span>
+                </button>
+                <button data-view="search" class="nav-item flex flex-col items-center justify-center p-2 text-gray-500 hover:text-white transition-colors">
+                    <svg data-icon="search" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zM10 14a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
+                    <span class="text-xs">Search</span>
+                </button>
+                <button data-view="recent" class="nav-item flex flex-col items-center justify-center p-2 text-gray-500 hover:text-white transition-colors">
+                    <svg data-icon="recent" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2V7h2v10zM12 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>
+                    <span class="text-xs">Recent</span>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Modal for video playback -->
+        <div id="video-modal" class="hidden fixed inset-0 z-[60] bg-black/95 items-center justify-center p-4">
+            <div class="relative w-full max-w-4xl h-full flex flex-col">
+                <!-- Back Button -->
+                <button id="close-modal-btn" class="absolute top-4 left-4 text-white p-2 rounded-full transparent-button z-30">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <!-- Aspect Ratio Container for Video -->
+                <div id="video-player-container" class="w-full relative pt-[56.25%] bg-gray-900 rounded-lg overflow-hidden shadow-2xl">
+                    <!-- Video element will be injected here -->
+                </div>
+                <div id="video-metadata" class="mt-4 p-2">
+                    <h2 class="text-3xl font-bold mb-1" id="modal-video-title"></h2>
+                    <p class="text-gray-400 text-sm mb-4" id="modal-video-info"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- System Message Box -->
+        <div id="message-box" class="fixed top-4 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-4 py-2 rounded-lg shadow-lg hidden z-50"></div>
+    </div>
+
+    <script type="module">
+        // Set log level for Firebase
+        setLogLevel('debug');
+
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, query, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- GLOBAL SETUP & FIRESTORE VARIABLES ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let app, auth, db;
+        let userId = null;
+        let isAuthReady = false;
+        let unsubscribeHistory = null;
+        
+        // App State Management
+        const state = {
+            currentView: 'home', // 'home', 'search', 'recent', 'details'
+            selectedVideo: null, // Stores video object for details page
+            videoHistory: [], // Stores fetched history from Firestore
+            isModalOpen: false,
+        };
+        
+        // Mock data for initial visual appearance if Firebase is unavailable
+        const MOCK_HISTORY = [
+             { id: 'v1', title: 'Slow Motion Espresso', colorStart: '#8B203E', colorEnd: '#4D1022', symbol: 'S', duration: '2:05', totalTime: 125, currentTime: 16, progress: 16 / 125, updatedAt: Date.now() - 100000, year: 2025, genres: 'Ambient, Food', description: '...' },
+             { id: 'v2', title: 'The Forest', colorStart: '#203E8B', colorEnd: '#10224D', symbol: 'T', duration: '0:31', totalTime: 31, currentTime: 14, progress: 14 / 31, updatedAt: Date.now(), year: 2024, genres: 'Nature, Cinematic', description: '...' },
+             { id: 'v3', title: 'Surreal VJ Loops', colorStart: '#E8682C', colorEnd: '#8A3D19', symbol: 'S', duration: '1:43', totalTime: 103, currentTime: 22, progress: 22 / 103, updatedAt: Date.now() - 200000, year: 2025, genres: 'VFX, Abstract', description: '...' },
+        ];
+
+
+        // --- DUMMY DATA FOR CONTENT (Using a single posterImage for consistent visuals) ---
+        const VIDEOS = [
+            // Note: landscapeThumbnail is used for the header image. posterImage is used for card thumbnails.
+            { id: 'v1', title: 'Slow Motion Espresso', year: 2025, duration: '2:05', genres: 'Ambient, Food', description: 'This Ambient, Food cinematic video was released in 2025. It\'s a short, engaging 2:05 min clip designed for immersive viewing.', posterImage: 'landscape_17.jpg', landscapeThumbnail: 'portrait_17.jpg', colorStart: '#8B203E', colorEnd: '#4D1022', symbol: 'S', videoSrc: 'https://www.w3schools.com/html/mov_bbb.mp4' },
+            { id: 'v2', title: 'The Forest', year: 2024, duration: '0:31', genres: 'Nature, Cinematic', description: 'A breathtaking short clip exploring the deep, ancient forest.', posterImage: 'portrait_17.jpg', landscapeThumbnail: 'landscape_17.jpg', colorStart: '#203E8B', colorEnd: '#10224D', symbol: 'T', videoSrc: '17.mp4' },
+            { id: 'v3', title: 'Surreal VJ Loops', year: 2025, duration: '1:43', genres: 'VFX, Abstract', description: 'Visually stunning and abstract loops perfect for visual jockey performances.', posterImage: 'portrait_17.jpg', landscapeThumbnail: 'portrait_17.jpg', colorStart: '#E8682C', colorEnd: '#8A3D19', symbol: 'S', videoSrc: 'https://www.w3schools.com/html/mov_bbb.mp4' },
+            { id: 'v4', title: 'City Rooftop Parkour', year: 2023, duration: '1:11', genres: 'Action, Sports', description: 'High-octane footage of parkour athletes navigating city rooftops.', posterImage: 'portrait_17.jpg', landscapeThumbnail: 'portrait_17.jpg', colorStart: '#5E208B', colorEnd: '#3F125A', symbol: 'C', videoSrc: 'https://www.w3schools.com/html/mov_bbb.mp4' },
+            { id: 'v5', title: 'Morning Mist', year: 2024, duration: '2:30', genres: 'Ambient, Nature', description: 'Relaxing sounds and visuals of a misty morning landscape.', posterImage: 'landscape_17.jpg', landscapeThumbnail: 'landscape_17.jpg', colorStart: '#208B5E', colorEnd: '#104D3F', symbol: 'M', videoSrc: 'https://www.w3schools.com/html/mov_bbb.mp4' },
+        ];
+
+        // --- UTILITY FUNCTIONS ---
+
+        /** Shows a temporary message box. */
+        function showMessage(message) {
+            const box = document.getElementById('message-box');
+            box.textContent = message;
+            box.classList.remove('hidden');
+            setTimeout(() => {
+                box.classList.add('hidden');
+            }, 3000);
+        }
+
+        /** Formats seconds into M:SS format. */
+        function formatTime(seconds) {
+            const totalSeconds = Math.floor(seconds);
+            const minutes = Math.floor(totalSeconds / 60);
+            const remainingSeconds = totalSeconds % 60;
+            return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+        }
+
+        /** Finds a video object by its ID. */
+        function findVideoById(id) {
+            return VIDEOS.find(v => v.id === id);
+        }
+        
+        /** Placeholder for Add to List functionality */
+        function handleAddToList(event) {
+            event.stopPropagation();
+            event.preventDefault();
+            
+            const videoId = event.currentTarget.closest('[data-video-id]').getAttribute('data-video-id');
+            const video = findVideoById(videoId);
+            if (video) {
+                showMessage(`Added "${video.title}" to My List!`);
+            }
+        }
+
+
+        // --- FIRESTORE FUNCTIONS (Persistence for Continue Watching) ---
+
+        const HISTORY_COLLECTION = 'video_history';
+
+        /** Saves the current progress of a video. */
+        async function saveVideoProgress(videoId, currentTime, totalTime) {
+            if (!userId || !db) {
+                // Mock behavior: If no DB, update local state
+                 const existingIndex = state.videoHistory.findIndex(v => v.id === videoId);
+                 const videoMeta = findVideoById(videoId);
+                 if (!videoMeta) return;
+
+                 const progress = currentTime / totalTime;
+                 if (progress >= 0.99 || progress < 0.01) {
+                     // Delete from mock history if watched or barely started
+                     if (existingIndex > -1) state.videoHistory.splice(existingIndex, 1);
+                 } else {
+                     const newProgress = { ...videoMeta, id: videoId, currentTime, totalTime, progress, updatedAt: Date.now() };
+                     if (existingIndex > -1) {
+                         state.videoHistory[existingIndex] = newProgress;
+                     } else {
+                         state.videoHistory.push(newProgress);
+                     }
+                 }
+                 // Sort mock history by updated time
+                 state.videoHistory.sort((a, b) => b.updatedAt - a.updatedAt);
+                 renderView();
+                 return; 
+            }
+
+            const videoRef = doc(db, 'artifacts', appId, 'users', userId, HISTORY_COLLECTION, videoId);
+            const progress = currentTime / totalTime;
+            
+            // Delete if progress is nearly 100% (or less than 1%)
+            if (progress >= 0.99 || progress < 0.01) {
+                if (progress >= 0.99) {
+                    try {
+                        await runTransaction(db, async (transaction) => {
+                            transaction.delete(videoRef);
+                        });
+                    } catch (error) {
+                        console.error("Error deleting completed video progress:", error);
+                    }
+                }
+                return;
+            }
+
+            try {
+                // Find associated metadata for merge operation
+                const videoMeta = findVideoById(videoId);
+                
+                await setDoc(videoRef, {
+                    videoId: videoId,
+                    currentTime: currentTime,
+                    totalTime: totalTime,
+                    progress: progress,
+                    // Store essential metadata for offline rendering (though not used currently)
+                    title: videoMeta.title, 
+                    duration: videoMeta.duration,
+                    colorStart: videoMeta.colorStart,
+                    colorEnd: videoMeta.colorEnd,
+                    symbol: videoMeta.symbol,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+                
+                // Trigger a view refresh to update Continue Watching immediately after saving
+                if (state.currentView === 'home' || state.currentView === 'recent') {
+                    renderView(); 
+                }
+            } catch (error) {
+                console.error("Error saving video progress:", error);
+            }
+        }
+
+        /** Starts listening for real-time history updates. */
+        function setupHistoryListener() {
+            if (unsubscribeHistory) unsubscribeHistory(); // Clear previous listener
+
+            if (!userId || !db) {
+                console.log("Firestore not ready or user not logged in. Cannot set up listener.");
+                return;
+            }
+
+            const historyPath = collection(db, 'artifacts', appId, 'users', userId, HISTORY_COLLECTION);
+            const q = query(historyPath); 
+
+            unsubscribeHistory = onSnapshot(q, (snapshot) => {
+                const history = [];
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    const videoMeta = findVideoById(data.videoId);
+                    // Only show partially watched videos (0.01 < progress < 0.99)
+                    if (videoMeta && data.progress > 0.01 && data.progress < 0.99) { 
+                        history.push({
+                            ...videoMeta,
+                            ...data,
+                            id: data.videoId, 
+                        });
+                    }
+                });
+
+                state.videoHistory = history.sort((a, b) => {
+                    const timeA = a.updatedAt?.toMillis() || 0;
+                    const timeB = b.updatedAt?.toMillis() || 0;
+                    return timeB - timeA;
+                });
+                
+                // Re-render if we are on a view that displays history
+                if (state.currentView === 'home' || state.currentView === 'recent') {
+                    renderView(); 
+                }
+            }, (error) => {
+                console.error("Error listening to history:", error);
+            });
+        }
+
+        // --- RENDERING FUNCTIONS ---
+        
+        /** Renders a video card, dynamically adjusting style based on whether it's for Continue Watching or a standard list. */
+        function renderVideoCard(video, isContinueWatching = false) {
+            const gradientStyle = `style="--color-start: ${video.colorStart}; --color-end: ${video.colorEnd};"`;
+            const progress = state.videoHistory.find(h => h.id === video.id);
+            
+            // --- Content to display below the card (Title/Duration) ---
+            let cardFooterHtml = `
+                <div class="mt-2">
+                    <p class="text-sm font-semibold truncate">${video.title}</p>
+                    <p class="text-xs text-gray-400">${video.duration} min</p>
+                </div>
+            `;
+            
+            // --- Content for INSIDE the card (The visual element) ---
+            let visualContentHtml = '';
+            let cardStylingClasses = 'relative w-full aspect-[3/4] rounded-xl overflow-hidden shadow-xl transition-shadow';
+
+            if (isContinueWatching && progress) {
+                // Style for "Continue Watching" (text, symbol, and progress inside a gradient background)
+                const percentage = Math.round(progress.progress * 100);
+                visualContentHtml = `
+                    <div ${gradientStyle} class="gradient-card w-full h-full p-3 flex flex-col justify-end text-center relative z-0">
+                        <!-- Centered Symbol (Faded) -->
+                        <div class="absolute inset-0 flex items-center justify-center text-white text-7xl font-black opacity-30">${video.symbol}</div>
+
+                        <!-- Card Title (Inside) -->
+                        <p class="text-sm font-semibold truncate z-10">${video.title}</p>
+                        
+                        <!-- Progress Bar (Inside) -->
+                        <div class="relative w-full h-1 mt-2 mb-1 bg-black/50 rounded-full overflow-hidden z-10">
+                            <div class="h-full bg-white" style="width: ${percentage}%;"></div>
+                        </div>
+                        
+                        <!-- Progress Text (Inside) -->
+                        <p class="text-xs font-medium text-white z-10">${formatTime(progress.currentTime)} of ${video.duration} min</p>
+                    </div>
+                `;
+                // No external footer needed for this style
+                cardFooterHtml = ''; 
+            } else {
+                // Style for "Latest Videos" or "My List" (Image background, external footer, optional external progress bar)
+                cardStylingClasses += ' bg-cover bg-center';
+                visualContentHtml = `
+                    <div class="w-full h-full bg-cover bg-center" style="background-image: url('${video.posterImage}');">
+                        <!-- Dark overlay for legibility (subtle) -->
+                        <div class="absolute inset-0 bg-black/20"></div>
+                    </div>
+                `;
+            }
+
+            // Progress bar for non-Continue Watching cards (at the bottom of the card)
+            const progressBarForContainer = (!isContinueWatching && progress) ? `
+                <div class="absolute bottom-0 left-0 right-0 h-2 bg-black/50 z-10">
+                    <div class="h-full bg-white" style="width: ${progress.progress * 100}%;"></div>
+                </div>
+            ` : '';
+            
+            // Add button (Unified transparent button)
+            const addButton = `
+                <button data-video-id="${video.id}" class="add-to-list-btn absolute top-2 right-2 p-1 rounded-full text-white transparent-button z-20">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>
+                </button>
+            `;
+
+            return `
+                <div data-video-id="${video.id}" class="video-card w-[130px] sm:w-[160px] flex-shrink-0 cursor-pointer">
+                    <div class="${cardStylingClasses}">
+                        ${visualContentHtml}
+                        ${progressBarForContainer}
+                        ${addButton}
+                    </div>
+                    ${cardFooterHtml} 
+                </div>
+            `;
+        }
+        
+        /** Renders the swiping element for the top ad banner. */
+        function renderAdBannerSlide(video) {
+             const bgStyle = `background-image: url('${video.landscapeThumbnail}');`;
+             
+             return `
+                 <div style="${bgStyle}" class="snap-start w-[100vw] flex-shrink-0 relative h-80 ad-banner-bg fade-bottom flex flex-col justify-end px-6 pb-6">
+                    <!-- Dark Overlay -->
+                    <div class="absolute inset-0 bg-black/40 z-10"></div>
+                    
+                    <!-- Title (Moved higher to clear buttons) -->
+                    <div class="z-30 mb-20">
+                        <h2 class="text-2xl font-extrabold text-center text-white tracking-wider leading-none uppercase drop-shadow-lg w-full">
+                            ${video.title.toUpperCase()}
+                        </h2>
+                    </div>
+                 </div>
+               `;
+        }
+        
+        /** Renders the main content for the Home View */
+        function renderHomeView() {
+            const contentView = document.getElementById('content-view');
+            
+            // 1. Sliding Ad Banner Slides
+            const sliderVideos = VIDEOS.slice(0, 4);
+            const sliderHtml = sliderVideos.map(v => renderAdBannerSlide(v)).join('');
+            
+            // 2. Fixed Controls HTML (Watch, Add, Dots)
+            const fixedControlsHtml = `
+                <div class="absolute inset-0 z-50 pointer-events-none">
+                    <!-- Action Buttons (Watch Now & Add) - Moved lower to clear title and is positioned relative to the wrapper -->
+                    <div class="absolute bottom-14 left-0 right-0 flex justify-center items-center space-x-4 z-50 pointer-events-auto">
+                        ${sliderVideos.map((v, i) => `
+                            <!-- Centered button group for each slide -->
+                            <div id="ad-controls-${i}" class="absolute transition-opacity duration-300 ${i === 0 ? 'opacity-100' : 'opacity-0'} flex justify-center items-center space-x-4 w-full">
+                                <!-- Watch Now Button (Transparent) -->
+                                <button data-video-id="${v.id}" data-is-ad="true" class="video-card flex items-center justify-center px-6 py-3 transparent-button rounded-full font-semibold transition-all w-40 text-sm">
+                                    <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                    Watch Now
+                                </button>
+                                <!-- Add Button (Transparent) -->
+                                <button data-video-id="${v.id}" class="add-to-list-btn w-12 h-12 flex items-center justify-center transparent-button rounded-full transition-colors">
+                                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>
+                                </button>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <!-- Slide Indicators (Dots) - remains at bottom-4 -->
+                    <div id="fixed-slide-indicators" class="absolute bottom-4 left-0 right-0 flex justify-center space-x-2 z-50 pointer-events-auto">
+                        ${Array.from({ length: sliderVideos.length }).map((_, i) => `
+                            <div id="dot-${i}" class="dot w-2 h-2 rounded-full transition-all duration-300 ${i === 0 ? 'bg-white w-4' : 'bg-gray-500'}"></div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            
+            // 3. Continue Watching (from Firestore History) - Conditional
+            let continueWatchingSection = '';
+            // Use the combined state (mock or real Firestore history)
+            if (state.videoHistory.length > 0) {
+                 // Renders the special, text-inside-card version of the video card
+                 const continueWatchingHtml = state.videoHistory.map(v => renderVideoCard(v, true)).join('');
+                 continueWatchingSection = `
+                     <div class="mb-6 pt-4"> 
+                         <h2 class="text-xl font-bold px-4 mb-4">Continue Watching</h2>
+                         <div class="horizontal-scroll-container overflow-x-auto whitespace-nowrap px-4">
+                             <div class="flex space-x-3">
+                                 ${continueWatchingHtml}
+                             </div>
+                         </div>
+                     </div>
+                   `;
+            }
+
+            // 4. Latest Videos & Collections
+            // Renders the default, image-card version of the video card
+            const latestVideosHtml = VIDEOS.slice(1, 5).map(v => renderVideoCard(v, false)).join('');
+            
+            // Render the Collections List Card (uses image/text-below-card logic)
+            const collectionVideos = VIDEOS.slice(0, 3);
+            const collectionsListHtml = `
+                <div class="p-4 pt-0">
+                    <h2 class="text-xl font-bold mb-4">Collections For You</h2>
+                    <div class="bg-[#1C1C1E] rounded-xl p-4 shadow-xl">
+                        <h3 class="text-lg font-semibold mb-3">All Videos</h3>
+                        ${collectionVideos.map(v => `
+                            <!-- Using the standard video-card class for click handler -->
+                            <div data-video-id="${v.id}" class="video-card flex items-center py-2 border-b border-gray-700 last:border-b-0 cursor-pointer hover:bg-gray-800/50 -mx-4 px-4 transition-colors">
+                                <!-- Use posterImage for the small thumbnail -->
+                                <div class="w-10 h-10 rounded-md flex-shrink-0 mr-3 bg-cover bg-center" style="background-image: url('${v.posterImage}');">
+                                </div>
+                                <div>
+                                    <p class="text-sm font-medium">${v.title}</p>
+                                    <p class="text-xs text-gray-400">${v.genres.split(',')[0]} • ${v.year}</p>
+                                </div>
+                                <button data-video-id="${v.id}" class="add-to-list-btn flex-shrink-0 ml-auto p-1 text-white transparent-button">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>
+                                </button>
+                            </div>
+                        `).join('')}
+                        <button class="mt-4 text-sm font-semibold text-gray-400 hover:text-white transition-colors">View All ></button>
+                    </div>
+                </div>
+            `;
+
+            contentView.innerHTML = `
+                <!-- Main Ad Slider Wrapper (Container for both swiping slides and fixed controls) -->
+                <div id="ad-slider-wrapper" class="relative w-full h-80 overflow-hidden">
+                    <!-- The fixed controls (buttons, dots) -->
+                    ${fixedControlsHtml}
+                    <!-- Swiping Images Container (Full Bleed) -->
+                    <div id="ad-slider-container" class="horizontal-scroll-container overflow-x-scroll whitespace-nowrap snap-x snap-mandatory h-full">
+                        <div id="ad-slider" class="flex h-full">
+                            ${sliderHtml}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Continue Watching Section (Conditional rendering based on history) -->
+                ${continueWatchingSection}
+                
+                <!-- Latest Videos -->
+                <div class="mb-6">
+                    <h2 class="text-xl font-bold px-4 mb-4">Latest Videos</h2>
+                    <div class="horizontal-scroll-container overflow-x-auto whitespace-nowrap px-4">
+                        <div class="flex space-x-3">
+                            ${latestVideosHtml}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Collections For You -->
+                ${collectionsListHtml}
+
+                <!-- Photography Showcase (Using image placeholders for visual demo) -->
+                <div class="p-4">
+                    <h2 class="text-xl font-bold mb-4">Photography Showcase</h2>
+                    <div class="flex justify-between space-x-2">
+                        <!-- 4-Image Grid Layout -->
+                        <div class="w-1/2 rounded-xl overflow-hidden bg-gray-900 aspect-[3/4] p-3 flex flex-col justify-end relative bg-cover bg-center" style="background-image: url('https://placehold.co/300x400/D0A2FF/ffffff?text=Photo+A');">
+                             <div class="absolute inset-0 bg-black/30"></div>
+                             <button class="absolute top-2 right-2 text-white transparent-button z-10"><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></button>
+                            <p class="text-sm font-semibold z-10">Food Styling</p>
+                            <p class="text-xs text-gray-300 z-10">Mar 15, 2024 • Upbeat Funk</p>
+                        </div>
+                        <div class="w-1/2 grid grid-rows-2 gap-2">
+                             <div class="rounded-xl overflow-hidden p-3 flex flex-col justify-end relative bg-cover bg-center" style="background-image: url('https://placehold.co/300x400/FFA2A2/ffffff?text=Photo+B');">
+                                 <div class="absolute inset-0 bg-black/30"></div>
+                                 <button class="absolute top-2 right-2 text-white transparent-button z-10"><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></button>
+                                 <p class="text-sm font-semibold z-10">Morning Mist</p>
+                                 <p class="text-xs text-gray-300 z-10">Oct 2, 2024 • Soft Flute</p>
+                             </div>
+                             <div class="rounded-xl overflow-hidden p-3 flex flex-col justify-end relative bg-cover bg-center" style="background-image: url('https://placehold.co/300x400/A2FFD0/ffffff?text=Photo+C');">
+                                 <div class="absolute inset-0 bg-black/30"></div>
+                                 <button class="absolute top-2 right-2 text-white transparent-button z-10"><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></button>
+                                 <p class="text-sm font-semibold z-10">City Lights</p>
+                                 <p class="text-xs text-gray-300 z-10">Sep 1, 2024 • Jazz</p>
+                             </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Re-setup event listeners for the new buttons
+            document.querySelectorAll('.add-to-list-btn').forEach(btn => {
+                btn.removeEventListener('click', handleAddToList);
+                btn.addEventListener('click', handleAddToList);
+            });
+            
+            // Start the automatic slider
+            startAdSlider();
+        }
+
+        /** Handles the automatic sliding of the Ad Banner, and updates fixed controls opacity */
+        let sliderInterval = null;
+        function startAdSlider() {
+            if (sliderInterval) clearInterval(sliderInterval);
+            const sliderContainer = document.getElementById('ad-slider-container');
+            const sliderContent = document.getElementById('ad-slider');
+
+            if (!sliderContainer || !sliderContent) return;
+
+            let currentIndex = 0;
+            const sliderCards = sliderContent.querySelectorAll('.w-\\[100vw\\]');
+            const slideCount = sliderCards.length;
+            if (slideCount === 0) return; // Prevent errors if no slides exist
+
+            // Update dots and buttons based on the current slide index
+            function updateControls(index) {
+                // Update dots
+                document.querySelectorAll('.dot').forEach((dot, i) => {
+                    dot.classList.remove('bg-white', 'w-4');
+                    dot.classList.add('bg-gray-500', 'w-2');
+                    if (i === index) {
+                        dot.classList.add('bg-white', 'w-4');
+                        dot.classList.remove('bg-gray-500', 'w-2');
+                    }
+                });
+
+                // Update buttons opacity
+                document.querySelectorAll('[id^="ad-controls-"]').forEach((controls, i) => {
+                    if (i === index) {
+                        controls.classList.add('opacity-100');
+                        controls.classList.remove('opacity-0');
+                    } else {
+                        controls.classList.remove('opacity-100');
+                        controls.classList.add('opacity-0');
+                    }
+                });
+            }
+
+            // Set up interval for automatic slide
+            sliderInterval = setInterval(() => {
+                currentIndex = (currentIndex + 1) % slideCount;
+                const card = sliderCards[0]; // All cards have the same width
+                if (!card) return;
+                
+                const cardWidth = card.offsetWidth;
+
+                const scrollPosition = currentIndex * cardWidth;
+                
+                sliderContainer.scrollTo({
+                    left: scrollPosition,
+                    behavior: 'smooth'
+                });
+                
+                updateControls(currentIndex);
+
+                // Loop back to start immediately after the last slide transition completes
+                if (currentIndex === slideCount - 1) {
+                    setTimeout(() => {
+                        sliderContainer.scrollTo({ left: 0, behavior: 'auto' });
+                        currentIndex = 0; // Reset index for the next cycle
+                        updateControls(currentIndex);
+                    }, 4000); // Wait 4 seconds on the last slide before snapping back
+                }
+
+            }, 5000); // Change slide every 5 seconds
+
+            // Make sure the controls update when the user manually scrolls/swipes
+            sliderContainer.addEventListener('scroll', () => {
+                const card = sliderCards[0];
+                if (!card) return;
+                
+                const scrollLeft = sliderContainer.scrollLeft;
+                const cardWidth = card.offsetWidth;
+                
+                // Determine the closest index based on scroll position
+                let newIndex = Math.round(scrollLeft / cardWidth);
+                
+                if (newIndex !== currentIndex && newIndex < slideCount) {
+                    currentIndex = newIndex;
+                    updateControls(currentIndex);
+                }
+            });
+            
+            updateControls(currentIndex); // Initial call
+        }
+
+        /** Renders the content for the Search View */
+        function renderSearchView() {
+            const contentView = document.getElementById('content-view');
+            const popularSearches = ['Nature Cinematic', 'Action', 'Ambient', 'Photography', 'VFX', 'Chill-hop', 'Parkour'];
+
+            contentView.innerHTML = `
+                <div class="p-4">
+                    <!-- Search Input -->
+                    <div class="relative mb-8 mt-2">
+                        <input type="text" placeholder="Search videos, genres..." 
+                                class="w-full py-3 pl-10 pr-4 bg-gray-800 text-white rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none placeholder-gray-400 transition-shadow duration-300 shadow-inner shadow-gray-900">
+                        <svg class="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" fill="currentColor" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zM10 14a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
+                    </div>
+
+                    <h2 class="text-xl font-bold mb-4">Popular Searches</h2>
+                    <!-- Popular Searches List -->
+                    <div id="popular-searches-list">
+                        ${popularSearches.map(term => `
+                            <button class="w-full bg-gray-900 hover:bg-gray-800 text-white p-4 mb-3 rounded-xl text-left font-medium transition-colors shadow-md transparent-button-search">
+                                ${term}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            // Note: The transparent-button style is used for general flair on these buttons via a specific class.
+        }
+        
+        /** Renders the content for the Recent (History) View */
+        function renderRecentView() {
+            const contentView = document.getElementById('content-view');
+            
+            const historyList = state.videoHistory.length > 0
+                ? state.videoHistory.map(v => `
+                    <div data-video-id="${v.id}" class="video-card flex p-3 bg-gray-900 rounded-xl mb-3 cursor-pointer hover:bg-gray-800 transition-colors">
+                        <!-- History card uses image thumbnail -->
+                        <div class="w-16 h-20 flex-shrink-0 rounded-lg relative mr-4 bg-cover bg-center" style="background-image: url('${v.posterImage}');">
+                             <!-- Progress bar inside for small thumbnail -->
+                             <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-black/50">
+                                 <div class="bg-white h-1.5" style="width: ${v.progress * 100}%;"></div>
+                             </div>
+                        </div>
+                        <div class="flex-grow min-w-0">
+                            <h3 class="text-lg font-semibold truncate">${v.title}</h3>
+                            <p class="text-sm text-gray-400 mb-2">${v.genres.split(',')[0]} • ${v.year}</p>
+                            <p class="text-xs text-gray-400 mt-1">${formatTime(v.currentTime)} watched</p>
+                        </div>
+                         <button data-video-id="${v.id}" class="add-to-list-btn flex-shrink-0 ml-4 p-2 transparent-button rounded-full self-start">
+                             <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>
+                           </button>
+                    </div>
+                `).join('')
+                : '<p class="text-gray-500 p-4">Your watch history is empty. Start watching a video to see progress here.</p>';
+
+            contentView.innerHTML = `
+                <div class="p-4">
+                    <header class="flex justify-between items-center mb-6 pt-2">
+                        <h1 class="text-2xl font-bold">Watch History</h1>
+                        <button id="clear-history-btn" class="text-red-400 text-sm font-medium hover:text-red-300 transition-colors">Clear History</button>
+                    </header>
+                    <div id="history-list">
+                        ${historyList}
+                    </div>
+
+                    <h2 class="text-xl font-bold mt-8 mb-4">My List (Example)</h2>
+                    <!-- Example of My List -->
+                    <div class="flex space-x-3 horizontal-scroll-container overflow-x-auto whitespace-nowrap pb-2">
+                        ${renderVideoCard(VIDEOS[1])}
+                        ${renderVideoCard(VIDEOS[3])}
+                    </div>
+                </div>
+            `;
+            
+            // Add clear history event and add-to-list events
+            document.getElementById('clear-history-btn')?.addEventListener('click', clearHistory);
+            document.querySelectorAll('.add-to-list-btn').forEach(btn => {
+                btn.removeEventListener('click', handleAddToList);
+                btn.addEventListener('click', handleAddToList);
+            });
+        }
+        
+        /** Clears the user's Firestore history (simulated for simplicity) */
+        async function clearHistory() {
+            if (!userId || !db) {
+                 // Mock behavior: Clear local state
+                 state.videoHistory = [];
+                 renderView();
+                 showMessage("Watch history cleared locally.");
+                 return;
+            }
+            
+            // Note: History clearing is simulated with a message and local state update
+            // as full batch deletion logic is complex for an embedded single-file app.
+            try {
+                 showMessage("Watch history cleared!");
+                 state.videoHistory = [];
+                 renderView();
+            } catch (e) {
+                console.error("Failed to clear history: ", e);
+                showMessage("Failed to clear history.");
+            }
+        }
+        
+        /** Renders the content for the Video Details View */
+        function renderDetailsView(video) {
+            const contentView = document.getElementById('content-view');
+            // Use landscape thumbnail for the header
+            const bgStyle = `background-image: url('${video.landscapeThumbnail}');`;
+
+            contentView.innerHTML = `
+                <div class="min-h-full">
+                    <!-- Top Image Area (Full bleed with fade) -->
+                    <div style="${bgStyle}" class="ad-banner-bg relative h-80 flex flex-col justify-end p-6 fade-bottom">
+                         <!-- Dark Overlay -->
+                         <div class="absolute inset-0 bg-black/40 z-10"></div>
+                         <!-- Back Button (Transparent) -->
+                         <button id="back-btn" class="absolute top-4 left-4 p-2 transparent-button rounded-full z-30">
+                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                         </button>
+                         
+                         <h1 class="text-4xl font-extrabold text-white z-30">${video.title}</h1>
+                         <p class="text-sm text-gray-300 z-30">
+                             ${video.year} • ${video.duration} min • ${video.genres}
+                         </p>
+                    </div>
+
+                    <!-- Actions and Metadata -->
+                    <div class="p-6">
+                        <!-- Playback Button Row -->
+                        <div class="flex space-x-4 mb-6">
+                            <!-- Start Playback Button (Transparent style) -->
+                            <button id="start-playback-btn" class="flex-grow flex items-center justify-center px-6 py-3 transparent-button rounded-full font-semibold transition-all">
+                                <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                Start Playback
+                            </button>
+                            <!-- Add Button (Transparent) -->
+                            <button id="add-to-list-detail-btn" data-video-id="${video.id}" class="p-3 transparent-button rounded-full transition-colors">
+                                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>
+                            </button>
+                        </div>
+
+                        <!-- Music Tracks/Tags -->
+                        <h2 class="text-xl font-bold mb-3">Music Tracks</h2>
+                        <div class="flex flex-wrap gap-2 mb-6">
+                            <span class="px-3 py-1 bg-gray-800 text-gray-300 text-sm rounded-full">Chill-hop</span>
+                            <span class="px-3 py-1 bg-gray-800 text-gray-300 text-sm rounded-full">Rainy Day Jazz</span>
+                        </div>
+                        
+                        <!-- About Section -->
+                        <h2 class="text-xl font-bold mb-3">About</h2>
+                        <p class="text-gray-400 leading-relaxed">${video.description}</p>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('back-btn').addEventListener('click', () => updateView('home'));
+            document.getElementById('start-playback-btn').addEventListener('click', () => openVideoModal(video));
+            document.getElementById('add-to-list-detail-btn').addEventListener('click', handleAddToList);
+        }
+
+        /** Opens the video playback modal */
+        function openVideoModal(video) {
+            state.isModalOpen = true;
+            document.getElementById('video-modal').classList.remove('hidden');
+            document.getElementById('video-modal').classList.add('flex');
+            
+            const playerContainer = document.getElementById('video-player-container');
+            const videoTitle = document.getElementById('modal-video-title');
+            const videoInfo = document.getElementById('modal-video-info');
+            
+            // Clean up old content
+            playerContainer.innerHTML = '';
+            
+            // 1. Create Video Element (Landscape 16:9 - hence the pt-[56.25%])
+            const videoEl = document.createElement('video');
+            videoEl.src = video.videoSrc;
+            videoEl.controls = true;
+            videoEl.autoplay = true;
+            videoEl.classList.add('absolute', 'inset-0', 'w-full', 'h-full');
+            
+            playerContainer.appendChild(videoEl);
+            videoTitle.textContent = video.title;
+            videoInfo.textContent = `${video.year} • ${video.duration} min • ${video.genres}`;
+            
+            // 2. Set up progress saving (simulated watch time for demo)
+            let videoDurationInSeconds;
+            // Check if the video is already in history to continue from where it left off
+            const existingProgress = state.videoHistory.find(h => h.id === video.id);
+            
+            videoEl.addEventListener('loadedmetadata', () => {
+                 videoDurationInSeconds = videoEl.duration;
+                 
+                 if (existingProgress && existingProgress.currentTime) {
+                    // Start from saved time
+                    videoEl.currentTime = existingProgress.currentTime;
+                 }
+                 
+                 // Immediately save initial progress to ensure it appears in "Continue Watching" quickly
+                 // We save a dummy time (e.g., 1 second) if current time is 0 to ensure the history entry is created.
+                 if (videoEl.currentTime < 1) {
+                     saveVideoProgress(video.id, 1, videoDurationInSeconds); 
+                 }
+
+                 videoEl.addEventListener('timeupdate', () => {
+                     // Save progress every 5 seconds of play
+                     if (Math.floor(videoEl.currentTime) % 5 === 0 && Math.floor(videoEl.currentTime) !== videoEl.__lastSavedTime) {
+                         saveVideoProgress(video.id, videoEl.currentTime, videoDurationInSeconds);
+                         videoEl.__lastSavedTime = Math.floor(videoEl.currentTime);
+                     }
+                 });
+                 videoEl.addEventListener('ended', () => {
+                     // Mark as complete and delete from history
+                     saveVideoProgress(video.id, videoDurationInSeconds, videoDurationInSeconds); 
+                     showMessage(`Video "${video.title}" finished!`);
+                     // Optionally close modal after completion
+                     setTimeout(closeVideoModal, 2000); 
+                 });
+            });
+        }
+        
+        /** Closes the video playback modal */
+        function closeVideoModal() {
+            state.isModalOpen = false;
+            document.getElementById('video-modal').classList.remove('flex');
+            document.getElementById('video-modal').classList.add('hidden');
+            
+            // Stop the video playback
+            const videoEl = document.querySelector('#video-player-container video');
+            if (videoEl) {
+                videoEl.pause();
+                videoEl.src = ""; // Release resources
+            }
+            
+            // Re-render the current view to show updated history
+            if (state.currentView === 'home' || state.currentView === 'recent') {
+                renderView();
+            }
+        }
+        
+        // --- MAIN APPLICATION LOGIC ---
+
+        /** Updates the active view and re-renders the content. */
+        function updateView(newView, videoId = null) {
+            if (state.isModalOpen) return;
+            
+            state.currentView = newView;
+            if (newView === 'details' && videoId) {
+                state.selectedVideo = findVideoById(videoId);
+            } else {
+                state.selectedVideo = null;
+            }
+            
+            // Update active state of bottom nav icons
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                const view = btn.getAttribute('data-view');
+                const isActive = view === newView || (newView === 'details' && view === 'home'); // Home remains active when viewing details
+                
+                btn.classList.remove('text-white', 'nav-icon-active');
+                btn.classList.add('text-gray-500');
+                if (isActive) {
+                    btn.classList.add('text-white', 'nav-icon-active');
+                    btn.classList.remove('text-gray-500');
+                }
+            });
+
+            renderView();
+            
+            // Stop slider if not on home view
+            if (newView !== 'home' && sliderInterval) {
+                clearInterval(sliderInterval);
+                sliderInterval = null;
+            }
+        }
+
+        /** Master render function based on current state. */
+        function renderView() {
+            const contentView = document.getElementById('content-view');
+            contentView.scrollTo(0, 0); // Scroll to top on view change
+
+            switch (state.currentView) {
+                case 'home':
+                    renderHomeView();
+                    break;
+                case 'search':
+                    renderSearchView();
+                    break;
+                case 'recent':
+                    renderRecentView();
+                    break;
+                case 'details':
+                    if (state.selectedVideo) {
+                        renderDetailsView(state.selectedVideo);
+                    } else {
+                        updateView('home'); // Fallback
+                    }
+                    break;
+                default:
+                    updateView('home');
+            }
+        }
+        
+        /** Global click handler for video cards and ad banner buttons */
+        function handleGlobalClick(event) {
+            // Traverse up the DOM to find the video-card element
+            let target = event.target;
+            while (target != null && !target.hasAttribute('data-video-id')) {
+                target = target.parentElement;
+            }
+
+            if (target && target.hasAttribute('data-video-id')) {
+                 // Check if the click originated from the "Add to List" button
+                if (event.target.closest('.add-to-list-btn')) return;
+
+                const videoId = target.getAttribute('data-video-id');
+                const video = findVideoById(videoId);
+
+                // Determine if this is a direct play button (like "Watch Now" on the banner)
+                const isDirectPlay = event.target.closest('[data-is-ad="true"]');
+
+                if(isDirectPlay) {
+                    // Ad button triggers immediate modal open
+                    openVideoModal(video);
+                } else {
+                    // Regular card click opens details view
+                    updateView('details', videoId);
+                }
+            }
+        }
+        
+        // --- INITIALIZATION ---
+        
+        async function initFirebase() {
+            try {
+                if (Object.keys(firebaseConfig).length === 0) {
+                     console.warn("Firebase config is empty. Using local mock history.");
+                     isAuthReady = true;
+                     userId = 'mock-user-id';
+                     // Use mock history for demonstration
+                     state.videoHistory = MOCK_HISTORY; 
+                     updateView('home');
+                     return;
+                }
+                
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // Authentication
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                // Auth state listener
+                onAuthStateChanged(auth, (user) => {
+                    userId = user ? user.uid : null;
+                    isAuthReady = true;
+                    
+                    if (userId) {
+                        console.log("Authenticated with UID:", userId);
+                        setupHistoryListener(); // Start listening for history
+                    } else {
+                        console.log("Authentication failed or user logged out.");
+                    }
+                    
+                    // Initial render after auth is ready
+                    updateView('home');
+                });
+            } catch (error) {
+                console.error("Firebase initialization or authentication failed:", error);
+                showMessage("Database connection failed. Check console for details.");
+            }
+        }
+
+        // Add event listeners once DOM is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            initFirebase();
+
+            // Setup Navigation Listeners
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const view = btn.getAttribute('data-view');
+                    updateView(view);
+                });
+            });
+
+            // Global listener for opening video details page
+            document.getElementById('content-view').addEventListener('click', handleGlobalClick);
+            
+            // Close video modal button
+            document.getElementById('close-modal-btn').addEventListener('click', closeVideoModal);
+        });
+
+    </script>
+</body>
+</html>
